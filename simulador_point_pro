@@ -1,0 +1,530 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8"/>
+<meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Simulador Point Pro — Treinamento</title>
+<style>
+  :root{
+    --bg:#f3f4f6;
+    --device:#0b1220;
+    --panel:#ffffff;
+    --accent:#0ea5a4;
+    --muted:#6b7280;
+    --green:#10b981;
+    --danger:#ef4444;
+    --shadow: 0 8px 24px rgba(2,6,23,0.12);
+    --mono: "Roboto Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, monospace;
+  }
+  body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial; background:var(--bg); margin:0;padding:24px;color:#111}
+  .wrap{max-width:1100px;margin:0 auto;display:flex;gap:20px}
+  .device{
+    width:420px;background:linear-gradient(180deg,#081226 0%, #071124 100%);border-radius:14px;padding:18px;color:#fff;
+    box-shadow:var(--shadow);display:flex;flex-direction:column;align-items:center;
+  }
+  .device .screen{
+    width:100%;background:#061028;border-radius:8px;padding:12px;min-height:520px;box-sizing:border-box;
+    display:flex;flex-direction:column;
+  }
+  .device h2{margin:0;font-size:18px;text-align:center}
+  .screen .display{flex:1;background:linear-gradient(180deg,#0a1824,#07121a);border-radius:8px;padding:12px;color:#dbeafe;display:flex;flex-direction:column}
+  .screen .topbar{display:flex;justify-content:space-between;align-items:center;margin-bottom:8px}
+  .menu{display:flex;gap:6px;flex-wrap:wrap}
+  .menu button{background:transparent;border:1px solid rgba(255,255,255,0.06);color:#cfe8ff;padding:6px 8px;border-radius:6px;font-size:13px;cursor:pointer}
+  .menu button.active{background:rgba(255,255,255,0.06);border-color:transparent}
+  .device .controls{width:100%;margin-top:10px;display:flex;gap:8px;flex-direction:column}
+  .panel{background:var(--panel);color:#111;padding:12px;border-radius:8px;box-shadow:0 4px 14px rgba(2,6,23,0.06)}
+  .side{flex:1;display:flex;flex-direction:column;gap:12px}
+  input, select, textarea{width:100%;padding:8px;border-radius:6px;border:1px solid #d1d5db;box-sizing:border-box;font-size:14px}
+  label{font-size:13px;color:var(--muted);margin-bottom:6px;display:block}
+  .row{display:flex;gap:8px}
+  .btn{padding:10px;border-radius:8px;border:0;cursor:pointer;font-weight:600}
+  .btn.primary{background:var(--accent);color:#022;box-shadow:0 6px 18px rgba(14,165,164,0.12)}
+  .btn.ghost{background:#eef2ff;color:#0b1220;border:1px solid #e6e9ef}
+  .btn.warn{background:#f59e0b;color:white}
+  .btn.danger{background:var(--danger);color:white}
+  .log{height:160px;overflow:auto;background:#0b1220;color:#cfe8ff;padding:8px;border-radius:6px;font-family:var(--mono);font-size:13px}
+  .receipt{background:#fff;padding:12px;border-radius:6px;color:#111;box-shadow:0 6px 18px rgba(2,6,23,0.06)}
+  .receipt pre{margin:0;font-family:var(--mono);white-space:pre-wrap}
+  table{width:100%;border-collapse:collapse}
+  th,td{padding:6px;border-bottom:1px solid #eef2f5;font-size:13px;text-align:left}
+  .qrbox{height:160px;border-radius:8px;background:linear-gradient(180deg,#e6f7ff,#ffffff);display:flex;align-items:center;justify-content:center;font-weight:700;color:#0b1220}
+  .small{font-size:12px;color:var(--muted)}
+  .print-anim{height:80px;border-radius:6px;background:linear-gradient(180deg,#f8fafc,#fff);display:flex;align-items:center;justify-content:center;border:1px dashed #e6eef6}
+  .kbd{font-family:var(--mono);background:#0f1724;color:#cfe8ff;padding:2px 6px;border-radius:4px;font-size:12px}
+  .flex-between{display:flex;justify-content:space-between;align-items:center}
+  .hidden{display:none}
+  .muted{color:var(--muted)}
+</style>
+</head>
+<body>
+  <h1>Simulador — Point Pro (com impressora)</h1>
+  <p class="small">Use para treinar representantes: vendas, impressão, reimpressão, cancelamento e relatórios.</p>
+
+  <div class="wrap">
+    <!-- Device -->
+    <div class="device">
+      <div class="screen">
+        <div class="topbar">
+          <div class="menu" id="deviceMenu">
+            <button data-page="home" class="active">INÍCIO</button>
+            <button data-page="sales">VENDAS</button>
+            <button data-page="reports">RELATÓRIOS</button>
+            <button data-page="reprint">REIMPRIMIR</button>
+            <button data-page="cancel">CANCELAMENTO</button>
+            <button data-page="pix">PIX</button>
+            <button data-page="settings">AJUSTES</button>
+          </div>
+          <div class="small">Point Pro • Wi-Fi: <span id="wifiStatus">ON</span></div>
+        </div>
+
+        <div class="display" id="display">
+          <!-- content injected by JS -->
+          <div id="homePage">
+            <h2>Bem-vindo ao Point Pro</h2>
+            <div class="small">Escolha uma função no menu acima.</div>
+            <div style="margin-top:12px" class="print-anim" id="printerPreview">
+              <div id="printerText" class="muted">Aguardando impressora...</div>
+            </div>
+          </div>
+
+          <!-- Sales -->
+          <div id="salesPage" class="hidden">
+            <h2>Vendas</h2>
+            <div class="small">Fluxo: selecionar forma → inserir valor → inserir cartão → solicitar senha → processar → imprimir</div>
+            <div style="margin-top:10px" class="row">
+              <div style="flex:1">
+                <label>Valor (R$)</label>
+                <input id="saleAmount" placeholder="Ex: 123.45" value="49.90"/>
+              </div>
+              <div style="width:120px">
+                <label>Meio</label>
+                <select id="saleMethod"><option value="credit">Crédito</option><option value="debit">Débito</option></select>
+              </div>
+              <div style="width:140px">
+                <label>Parcelas</label>
+                <select id="saleInst"><option>1x</option><option>2x</option><option>3x</option><option>4x</option></select>
+              </div>
+            </div>
+
+            <div style="margin-top:10px" class="row">
+              <button class="btn primary" id="btnStartSale">Iniciar Venda</button>
+              <button class="btn ghost" id="btnSimCard">Simular Cartão (chip/NFC)</button>
+              <button class="btn" id="btnSendPin">Inserir Senha</button>
+            </div>
+
+            <div style="margin-top:10px" id="saleFlow" class="panel hidden">
+              <div id="saleStep" class="small">Passo</div>
+              <div style="margin-top:8px" id="saleStatus" class="muted">Status</div>
+            </div>
+
+          </div>
+
+          <!-- Reports -->
+          <div id="reportsPage" class="hidden">
+            <h2>Relatórios</h2>
+            <div class="small">Histórico de vendas da sessão</div>
+            <div style="margin-top:8px" id="historyTable" class="panel">
+              <table id="history">
+                <thead><tr><th>Data</th><th>Valor</th><th>Meio</th><th>Parcelas</th><th>Status</th><th>Aut.</th></tr></thead>
+                <tbody></tbody>
+              </table>
+              <div style="margin-top:8px;display:flex;gap:8px">
+                <button class="btn ghost" id="exportCsv">Exportar CSV</button>
+                <button class="btn" id="clearHistory">Limpar Histórico</button>
+              </div>
+            </div>
+          </div>
+
+          <!-- Reprint -->
+          <div id="reprintPage" class="hidden">
+            <h2>Reimprimir Comprovante</h2>
+            <div class="small">Reimprime o último comprovante impresso.</div>
+            <div style="margin-top:8px" id="lastReceiptArea" class="panel">
+              <div id="lastReceiptPlaceholder" class="muted">Nenhuma impressão disponível</div>
+            </div>
+            <div style="margin-top:8px">
+              <button class="btn primary" id="btnReprint">Reimprimir</button>
+            </div>
+          </div>
+
+          <!-- Cancel -->
+          <div id="cancelPage" class="hidden">
+            <h2>Cancelamento</h2>
+            <div class="small">Informe o código de autorização da venda ou selecione a venda no relatório.</div>
+            <div style="margin-top:8px" class="row">
+              <input id="cancelAuth" placeholder="Código de autorização (ex: A1B2C3)"/>
+              <input id="adminCode" placeholder="Código administrativo" style="width:160px"/>
+            </div>
+            <div style="margin-top:8px">
+              <button class="btn danger" id="btnCancel">Cancelar Venda</button>
+            </div>
+            <div style="margin-top:8px" id="cancelMsg" class="small muted"></div>
+          </div>
+
+          <!-- PIX -->
+          <div id="pixPage" class="hidden">
+            <h2>PIX — Gerar QR</h2>
+            <div class="small">Crie um QR para pagamento (simulado).</div>
+            <div style="margin-top:8px">
+              <label>Valor (R$)</label>
+              <input id="pixAmount" value="25.00"/>
+            </div>
+            <div style="margin-top:8px" class="row">
+              <button class="btn primary" id="btnGenPix">Gerar QR</button>
+              <button class="btn ghost" id="btnSimPixPaid">Simular Recebimento</button>
+            </div>
+            <div style="margin-top:8px" id="pixArea" class="panel hidden">
+              <div class="qrbox" id="qrBox">QR: PIX SIMULADO</div>
+              <div style="margin-top:8px" class="small">Cód. transação: <span id="pixAuth" class="kbd">—</span></div>
+            </div>
+          </div>
+
+          <!-- Settings -->
+          <div id="settingsPage" class="hidden">
+            <h2>Ajustes</h2>
+            <div style="margin-top:8px" class="small">Configurações simuladas do aparelho</div>
+            <div style="margin-top:8px">
+              <label>Wi-Fi</label>
+              <select id="wifiSelect"><option value="on">ON</option><option value="off">OFF</option></select>
+            </div>
+            <div style="margin-top:8px">
+              <label>Impressora</label>
+              <select id="printerSelect"><option value="ok">OK</option><option value="paper_out">Sem Papel</option><option value="jam">Enrosco</option></select>
+            </div>
+            <div style="margin-top:12px">
+              <button class="btn ghost" id="btnSaveSettings">Salvar</button>
+            </div>
+          </div>
+
+        </div>
+      </div>
+
+      <div style="width:100%;margin-top:12px;display:flex;gap:8px;justify-content:space-between">
+        <div class="small">Shortcuts: <span class="kbd">n</span> Nova venda • <span class="kbd">c</span> Cartão • <span class="kbd">p</span> Senha</div>
+        <div class="small muted">Treinamento • Simulador local</div>
+      </div>
+    </div>
+
+    <!-- Right side panels -->
+    <div class="side">
+      <div class="panel">
+        <div class="flex-between">
+          <div><strong>Logs da sessão</strong></div>
+          <div class="small muted" id="sessionId">Sessão: —</div>
+        </div>
+        <div style="margin-top:8px" id="logArea" class="log"></div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn ghost" id="btnExportSession">Exportar CSV</button>
+          <button class="btn" id="btnClearLogs">Limpar</button>
+        </div>
+      </div>
+
+      <div class="panel">
+        <strong>Comprovante (preview)</strong>
+        <div id="receiptPreview" class="receipt" style="margin-top:8px">Nenhuma transação impressa</div>
+        <div style="margin-top:8px;display:flex;gap:8px">
+          <button class="btn primary" id="btnPrintPreview">Visualizar Impressão</button>
+        </div>
+      </div>
+
+      <div class="panel small">
+        <strong>Dicas de treinamento</strong>
+        <ul>
+          <li>Verifique valor e forma antes de iniciar.</li>
+          <li>Peça senha com clareza.</li>
+          <li>Use reimpressão para clientes que pedirem segunda via.</li>
+          <li>Cancelamento exige código administrativo.</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+<script>
+/* Simulador Point Pro — JavaScript */
+(function(){
+  // state
+  let history = []; // vendas
+  let lastPrinted = null;
+  let sessionId = Date.now();
+  document.getElementById('sessionId').innerText = 'Sessão: ' + sessionId;
+
+  // helpers
+  function $(id){ return document.getElementById(id); }
+  function log(msg){
+    const t = new Date().toLocaleString();
+    const el = $('logArea');
+    el.innerText = `[${t}] ${msg}\n` + el.innerText;
+  }
+  function formatMoney(v){
+    const n = Number(String(v).replace(',', '.')) || 0;
+    return n.toFixed(2).replace('.', ',');
+  }
+  function randAuth(){ return Math.random().toString(36).toUpperCase().slice(2,8); }
+
+  // menu handling
+  document.querySelectorAll('.menu button').forEach(btn=>{
+    btn.addEventListener('click', ()=>{
+      document.querySelectorAll('.menu button').forEach(b=>b.classList.remove('active'));
+      btn.classList.add('active');
+      showPage(btn.dataset.page);
+    });
+  });
+  function hideAllPages(){
+    ['homePage','salesPage','reportsPage','reprintPage','cancelPage','pixPage','settingsPage'].forEach(id=>{
+      const el = $(id);
+      if(el) el.classList.add('hidden');
+    });
+  }
+  function showPage(name){
+    hideAllPages();
+    if(name==='home') $('homePage').classList.remove('hidden');
+    if(name==='sales') $('salesPage').classList.remove('hidden');
+    if(name==='reports') { $('reportsPage').classList.remove('hidden'); renderHistory(); }
+    if(name==='reprint') { $('reprintPage').classList.remove('hidden'); renderLastReceipt(); }
+    if(name==='cancel') $('cancelPage').classList.remove('hidden');
+    if(name==='pix') $('pixPage').classList.remove('hidden');
+    if(name==='settings') $('settingsPage').classList.remove('hidden');
+  }
+
+  // Sales flow
+  let saleState = {step:'idle', current:null};
+  $('btnStartSale').addEventListener('click', ()=>{
+    const amount = parseFloat(String($('saleAmount').value).replace(',','.')) || 0;
+    if(amount <= 0){ alert('Informe um valor válido.'); return; }
+    const method = $('saleMethod').value;
+    const inst = $('saleInst').value;
+    saleState.current = {
+      id: Date.now(),
+      amount,
+      method,
+      inst,
+      status: 'started',
+      ts: new Date().toISOString()
+    };
+    $('saleFlow').classList.remove('hidden');
+    $('saleStep').innerText = 'Venda iniciada';
+    $('saleStatus').innerText = `Valor: R$ ${formatMoney(amount)} • ${method.toUpperCase()} • ${inst}`;
+    log(`Venda iniciada: R$ ${formatMoney(amount)} • ${method} • ${inst}`);
+    saleState.step = 'await_card';
+  });
+
+  $('btnSimCard').addEventListener('click', ()=>{
+    if(!saleState.current){ log('Nenhuma venda iniciada.'); alert('Inicie uma venda primeiro.'); return; }
+    if(saleState.step !== 'await_card'){ log('Não é esperado cartão agora.'); }
+    $('saleStep').innerText = 'Cartão detectado';
+    $('saleStatus').innerText = 'Enviando para autorização...';
+    log('Cartão inserido/aproximado (simulado).');
+    saleState.step = 'processing';
+    setTimeout(processAuthorization, 1200);
+  });
+
+  $('btnSendPin').addEventListener('click', ()=>{
+    if(!saleState.current){ log('Nenhuma venda iniciada.'); alert('Inicie uma venda primeiro.'); return; }
+    log('Senha inserida pelo cliente (simulado).');
+    if(saleState.step === 'await_card' || saleState.step === 'processing'){
+      $('saleStep').innerText = 'Senha inserida';
+      $('saleStatus').innerText = 'Aguardando autorização...';
+      saleState.step = 'processing';
+      setTimeout(processAuthorization, 1000);
+    } else {
+      log('Senha não é necessária neste passo.');
+    }
+  });
+
+  function processAuthorization(){
+    // Respect printer status and wifi settings for possible errors
+    const printerStatus = $('printerSelect').value;
+    const wifi = $('wifiSelect').value;
+    if(wifi === 'off'){ $('saleStep').innerText='Erro'; $('saleStatus').innerText='Sem conexão (Wi-Fi off).'; log('Erro de rede: Wi-Fi off.'); saleState.current.status='error'; return; }
+    if(printerStatus === 'paper_out'){ log('Impressora sem papel detectada no momento.'); /* allow approve but print will error */ }
+
+    // random approval for realism, but high success
+    const rnd = Math.random();
+    let approved = rnd > 0.15;
+    // debit tends to have higher approval
+    if(saleState.current.method === 'debit') approved = rnd > 0.05;
+
+    if(approved){
+      saleState.current.status = 'approved';
+      saleState.current.auth = randAuth();
+      saleState.current.confirmation_ts = new Date().toISOString();
+      $('saleStep').innerText = 'Aprovado';
+      $('saleStatus').innerText = `Autorização: ${saleState.current.auth}`;
+      log(`Transação aprovada. Aut: ${saleState.current.auth}`);
+      history.unshift({...saleState.current});
+      // print (simulate)
+      setTimeout(()=>doPrint(saleState.current), 600);
+    } else {
+      saleState.current.status = 'declined';
+      $('saleStep').innerText = 'Recusado';
+      $('saleStatus').innerText = 'Transação recusada pelo emissor.';
+      log('Transação recusada pelo emissor.');
+      history.unshift({...saleState.current});
+    }
+    saleState.step = 'idle';
+    saleState.current = null;
+  }
+
+  // Printing
+  function doPrint(tx){
+    // check printer state
+    const printerStatus = $('printerSelect').value;
+    const printerPreview = $('printerPreview');
+    const printerText = $('printerText');
+    if(printerStatus === 'paper_out'){ printerText.innerText = 'Erro: sem papel.'; log('Erro na impressão: sem papel.'); lastPrinted = null; updateReceiptPreview(); renderLastReceipt(); return; }
+    if(printerStatus === 'jam'){ printerText.innerText = 'Erro: enrosco na impressora.'; log('Erro na impressão: enrosco.'); lastPrinted = null; updateReceiptPreview(); renderLastReceipt(); return; }
+
+    printerText.innerText = 'Imprimindo...';
+    // prepare receipt
+    const receipt = buildReceipt(tx);
+    // animation
+    setTimeout(()=>{
+      printerText.innerText = 'Impressão concluída';
+      lastPrinted = {tx, receipt, printed_at: new Date().toISOString()};
+      updateReceiptPreview();
+      renderLastReceipt();
+      log(`Comprovante impresso (Aut: ${tx.auth})`);
+    }, 1100);
+  }
+
+  function buildReceipt(tx){
+    const lines = [];
+    lines.push('MERCADO PAGO - POINT PRO');
+    lines.push('------------------------------');
+    lines.push(`VALOR: R$ ${formatMoney(tx.amount)}`);
+    lines.push(`MEIO: ${tx.method.toUpperCase()} • ${tx.inst}`);
+    lines.push(`STATUS: ${tx.status.toUpperCase()}`);
+    lines.push(`AUT: ${tx.auth || '-'}`);
+    lines.push(`DATA: ${new Date().toLocaleString()}`);
+    lines.push('');
+    lines.push('Obrigado pela preferência!');
+    return lines.join('\n');
+  }
+
+  function updateReceiptPreview(){
+    const el = $('receiptPreview');
+    if(!lastPrinted){ el.innerText = 'Nenhuma transação impressa'; } else { el.innerHTML = '<pre>' + lastPrinted.receipt + '</pre>'; }
+  }
+
+  // Reprint handling
+  $('btnReprint').addEventListener('click', ()=>{
+    if(!lastPrinted){ alert('Nenhum comprovante disponível para reimpressão.'); log('Tentativa de reimpressão sem comprovante.'); return; }
+    log(`Reimpressão solicitada (Aut: ${lastPrinted.tx.auth})`);
+    // simulate printing again (respect printer status)
+    doPrint(lastPrinted.tx);
+  });
+
+  function renderLastReceipt(){
+    const area = $('lastReceiptArea');
+    if(!lastPrinted){ area.querySelector('#lastReceiptPlaceholder').innerText = 'Nenhuma impressão disponível'; } else {
+      area.querySelector('#lastReceiptPlaceholder').innerText = '';
+      area.querySelector('#lastReceiptPlaceholder').innerHTML = '<pre style="font-family:monospace">' + lastPrinted.receipt + '</pre>';
+    }
+  }
+
+  // Reports/history
+  function renderHistory(){
+    const tb = $('history').querySelector('tbody');
+    tb.innerHTML = '';
+    history.forEach(h=>{
+      const tr = document.createElement('tr');
+      tr.innerHTML = `<td>${new Date(h.ts).toLocaleString()}</td><td>R$ ${formatMoney(h.amount)}</td><td>${h.method}</td><td>${h.inst}</td><td>${h.status}</td><td>${h.auth||'-'}</td>`;
+      tb.appendChild(tr);
+    });
+  }
+  $('exportCsv').addEventListener('click', ()=>{
+    if(history.length===0){ alert('Nenhuma venda para exportar.'); return; }
+    const rows = history.map(h=>[h.ts, (h.amount||0).toFixed(2), h.method, h.inst, h.status, h.auth||''].map(v=>`"${String(v).replace(/"/g,'""')}"`).join(','));
+    const csv = 'timestamp,amount,method,installments,status,auth\n' + rows.join('\n');
+    const blob = new Blob([csv],{type:'text/csv'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `history_${sessionId}.csv`; a.click(); URL.revokeObjectURL(url);
+    log('Exportou histórico (CSV).');
+  });
+  $('clearHistory').addEventListener('click', ()=>{ if(confirm('Limpar histórico da sessão?')){ history = []; renderHistory(); log('Histórico limpo.'); } });
+
+  // Cancel
+  $('btnCancel').addEventListener('click', ()=>{
+    const auth = $('cancelAuth').value.trim();
+    const admin = $('adminCode').value.trim();
+    if(!auth){ alert('Informe o código de autorização da venda.'); return; }
+    if(admin !== '1234'){ $('cancelMsg').innerText = 'Código administrativo inválido.'; log('Tentativa de cancelamento com código inválido.'); return; }
+    // find transaction in history (first match)
+    const idx = history.findIndex(h=>h.auth === auth && h.status==='approved');
+    if(idx === -1){ $('cancelMsg').innerText = 'Transação não encontrada ou não elegível.'; log(`Cancelamento falhou: aut ${auth} não encontrada.`); return; }
+    const tx = history[idx];
+    // mark as canceled and add cancel entry
+    tx.status = 'canceled';
+    const cancelEntry = {...tx, id: Date.now(), ts: new Date().toISOString(), amount: tx.amount, method: tx.method, inst: tx.inst, status: 'cancellation', auth: 'CNL'+randAuth()};
+    history.unshift(cancelEntry);
+    renderHistory();
+    $('cancelMsg').innerText = `Venda cancelada. Aut cancelamento: ${cancelEntry.auth}`;
+    log(`Venda ${auth} cancelada. Aut cancelamento: ${cancelEntry.auth}`);
+  });
+
+  // PIX
+  $('btnGenPix').addEventListener('click', ()=>{
+    const val = parseFloat(String($('pixAmount').value).replace(',','.')) || 0;
+    if(val<=0){ alert('Informe um valor válido para PIX.'); return; }
+    $('pixArea').classList.remove('hidden');
+    const auth = 'PIX' + randAuth();
+    $('pixAuth').innerText = auth;
+    // simple QR visual (text)
+    $('qrBox').innerText = `QR PIX\nR$ ${formatMoney(val)}\nAut: ${auth}`;
+    log(`QR PIX gerado: Aut ${auth} • R$ ${formatMoney(val)}`);
+  });
+  $('btnSimPixPaid').addEventListener('click', ()=>{
+    const auth = $('pixAuth').innerText;
+    if(!auth || auth==='—'){ alert('Gere um QR primeiro.'); return; }
+    // create sale entry
+    const tx = { id: Date.now(), ts: new Date().toISOString(), amount: parseFloat(String($('pixAmount').value).replace(',','.')) || 0, method: 'pix', inst: '1x', status: 'approved', auth: auth.replace(/\s/g,'') };
+    history.unshift(tx);
+    lastPrinted = { tx, receipt: buildReceipt(tx), printed_at: new Date().toISOString()};
+    updateReceiptPreview(); renderLastReceipt(); renderHistory();
+    log(`PIX pago (simulado). Aut: ${tx.auth}`);
+    alert('PIX recebido (simulado) e comprovante impresso.');
+  });
+
+  // Settings
+  $('btnSaveSettings').addEventListener('click', ()=>{
+    $('wifiStatus').innerText = $('wifiSelect').value === 'on' ? 'ON' : 'OFF';
+    log('Configurações salvas.');
+    alert('Configurações salvas (simulado).');
+  });
+
+  // Receipt preview print button
+  $('btnPrintPreview').addEventListener('click', ()=>{
+    if(!lastPrinted){ alert('Nenhum comprovante impresso nesta sessão.'); return; }
+    alert('Exibindo preview de impressão (simulado). Veja o painel "Comprovante".');
+  });
+
+  // Logs export & clear
+  $('btnExportSession').addEventListener('click', ()=>{
+    const text = $('logArea').innerText || '';
+    const blob = new Blob([text],{type:'text/plain'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a'); a.href = url; a.download = `logs_${sessionId}.txt`; a.click(); URL.revokeObjectURL(url);
+    log('Exportou logs (txt).');
+  });
+  $('btnClearLogs').addEventListener('click', ()=>{ if(confirm('Limpar logs?')){ $('logArea').innerText=''; log('Logs limpos.'); } });
+
+  // utility: keyboard shortcuts
+  document.addEventListener('keydown', (e)=>{
+    if(e.key==='n'){ // nova venda
+      showPage('sales');
+      $('btnStartSale').click();
+    }
+    if(e.key==='c'){ $('btnSimCard').click(); }
+    if(e.key==='p'){ $('btnSendPin').click(); }
+  });
+
+  // init
+  showPage('home');
+  log('Simulador Point Pro carregado. Sessão iniciada.');
+  // expose for debugging if needed
+  window._sim = { history, getLast: ()=>lastPrinted };
+})();
+</script>
+</body>
+</html>
